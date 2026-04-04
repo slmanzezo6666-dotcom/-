@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SafeMsg V10 | Ultimate View</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+    <style>
+        :root { --primary: #a855f7; --bg: #09090b; --card: #18181b; --text: #fafafa; }
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; background-color: var(--bg); color: var(--text); margin: 0; padding: 15px; display: flex; flex-direction: column; align-items: center; min-height: 100vh; }
+        .app-container { width: 100%; max-width: 500px; background: var(--card); padding: 25px; border-radius: 24px; border: 1px solid #27272a; box-shadow: 0 25px 50px rgba(0,0,0,0.7); position: relative; }
+        .lang-switch { position: absolute; top: 20px; left: 20px; background: #fff; color: #000; border: none; padding: 8px 15px; border-radius: 20px; cursor: pointer; font-weight: bold; font-size: 12px; z-index: 10; }
+        .logo { text-align: center; font-size: 26px; font-weight: 800; color: var(--primary); margin-bottom: 20px; text-transform: uppercase; letter-spacing: 1px; }
+        textarea, input { width: 100%; padding: 15px; border-radius: 12px; border: 1px solid #27272a; background: #000; color: #fff; box-sizing: border-box; font-size: 16px; margin-bottom: 12px; outline: none; transition: 0.3s; }
+        textarea:focus { border-color: var(--primary); box-shadow: 0 0 10px rgba(168, 85, 247, 0.2); }
+        .file-box { border: 2px dashed #3f3f46; padding: 15px; border-radius: 12px; text-align: center; margin-bottom: 15px; cursor: pointer; background: rgba(168, 85, 247, 0.03); }
+        .btn-group { display: flex; gap: 10px; margin-bottom: 20px; }
+        .main-btn { flex: 1; padding: 18px; border: none; border-radius: 12px; cursor: pointer; font-weight: bold; font-size: 18px; color: white; transition: 0.2s; }
+        .enc-btn { background: var(--primary); }
+        .dec-btn { background: #3f3f46; }
+
+        /* منطقة عرض النتيجة - كما في الصورة */
+        .result-area { display: none; margin-top: 10px; border-top: 2px solid #27272a; padding-top: 20px; animation: slideUp 0.4s ease; }
+        .result-label { font-size: 14px; color: var(--primary); margin-bottom: 10px; display: block; font-weight: bold; }
+        .view-panel { background: #050505; border: 1px solid var(--primary); border-radius: 15px; padding: 15px; margin-bottom: 15px; box-shadow: inset 0 0 15px rgba(168, 85, 247, 0.1); }
+        .result-text { font-family: 'Consolas', 'Monaco', monospace; font-size: 14px; color: #4ade80; word-break: break-all; max-height: 200px; overflow-y: auto; line-height: 1.5; }
+        
+        .action-row { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 8px; }
+        .copy-btn { background: #fff; color: #000; padding: 15px; font-size: 18px; font-weight: 900; border-radius: 12px; border: none; cursor: pointer; transition: 0.2s; }
+        .copy-btn:active { transform: scale(0.95); background: #ddd; }
+        .share-btn { padding: 15px; border-radius: 12px; border: none; color: white; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+        .wa { background: #22c55e; } .tg { background: #0ea5e9; }
+        #saveBtn { width: 100%; padding: 18px; background: #facc15; color: #000; border-radius: 12px; font-weight: 800; display: none; text-align: center; text-decoration: none; margin-bottom: 12px; }
+
+        /* قسم الشرح */
+        .app-guide { width: 100%; max-width: 500px; margin-top: 25px; background: #111; padding: 20px; border-radius: 18px; border: 1px solid #222; box-sizing: border-box; }
+        .app-guide h3 { color: var(--primary); margin: 0 0 12px 0; font-size: 18px; }
+        .app-guide p, .app-guide li { font-size: 14px; color: #94a3b8; line-height: 1.6; margin-bottom: 8px; }
+
+        @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body id="pageBody">
+
+<div class="app-container">
+    <button class="lang-switch" onclick="toggleLanguage()" id="langBtn">English</button>
+    <div class="logo">🔐 SafeMsg V10</div>
+    
+    <textarea id="mainInput" rows="4"></textarea>
+
+    <div class="file-box" onclick="document.getElementById('fileInput').click()">
+        <span id="txtFileLabel">📁 تشفير صورة أو ملف</span>
+        <input type="file" id="fileInput" style="display:none" onchange="loadFile()">
+    </div>
+
+    <input type="password" id="pinInput">
+
+    <div class="btn-group">
+        <button class="main-btn enc-btn" id="btnEnc" onclick="execute('encrypt')">تشفير</button>
+        <button class="main-btn dec-btn" id="btnDec" onclick="execute('decrypt')">فك التشفير</button>
+    </div>
+
+    <div id="resArea" class="result-area">
+        <span id="txtResLabel" class="result-label">النتيجة النهائية (الكود):</span>
+        
+        <a id="saveBtn" href="#" download="Safe_File">📥 تحميل الملف المسترجع</a>
+
+        <div class="view-panel">
+            <div id="displayText" class="result-text"></div>
+        </div>
+        
+        <div class="action-row">
+            <button class="copy-btn" onclick="copyToClipboard()" id="btnCopyResult">نسخ 📋 COPY</button>
+            <button class="share-btn wa" onclick="shareTo('wa')">WhatsApp</button>
+            <button class="share-btn tg" onclick="shareTo('tg')">Telegram</button>
+        </div>
+    </div>
+</div>
+
+<div class="app-guide">
+    <h3 id="txtGuideTitle">📖 دليل الاستخدام</h3>
+    <p id="txtGuidePara">نظام تشفير عسكري يحمي خصوصيتك تماماً:</p>
+    <ul id="txtGuideSteps">
+        <li><strong>للتشفير:</strong> أدخل النص أو اختر ملفاً، ضع رمز PIN، اضغط تشفير، ثم انسخ النتيجة.</li>
+        <li><strong>للفك:</strong> الصق الكود المستلم، أدخل نفس الـ PIN، اضغط فك التشفير.</li>
+        <li><strong>تنبيه:</strong> إذا فقدت الرمز السري (PIN)، لن يتمكن أحد من استعادة البيانات أبداً.</li>
+    </ul>
+</div>
+
+<script>
+    let lang = 'ar';
+    let fileBase64 = "";
+
+    const UI = {
+        ar: {
+            placeholder: "ضع رسالتك هنا للتشفير، أو الكود للفك...", fileLabel: "📁 تشفير صورة أو ملف",
+            pinPlace: "رمز PIN السري", enc: "تشفير", dec: "فك التشفير",
+            copy: "نسخ 📋 COPY", resLabel: "النتيجة النهائية (الكود):", save: "📥 تحميل الملف المسترجع",
+            langBtn: "English", guideTitle: "📖 دليل الاستخدام",
+            guidePara: "نظام تشفير عسكري يحمي خصوصيتك تماماً:",
+            steps: "<li><strong>للتشفير:</strong> ضع المحتوى والـ PIN واضغط تشفير.</li><li><strong>للفك:</strong> الصق الكود والـ PIN واضغط فك.</li><li><strong>الأمان:</strong> العملية تتم داخل متصفحك ولا تُرسل لأي خادم.</li>",
+            alertCopy: "تم النسخ! الصقه الآن في المحادثة."
+        },
+        en: {
+            placeholder: "Put message here to encrypt, or code to decrypt...", fileLabel: "📁 Encrypt Image or File",
+            pinPlace: "Secret PIN Code", enc: "Encrypt", dec: "Decrypt",
+            copy: "COPY 📋 نسخ", resLabel: "Final Result (Code):", save: "📥 Download Recovered File",
+            langBtn: "عربي", guideTitle: "📖 User Guide",
+            guidePara: "Military-grade encryption for your privacy:",
+            steps: "<li><strong>To Encrypt:</strong> Add content & PIN, click Encrypt.</li><li><strong>To Decrypt:</strong> Paste code & PIN, click Decrypt.</li><li><strong>Security:</strong> All operations stay in your browser.</li>",
+            alertCopy: "Copied! Paste it in the chat now."
+        }
+    };
+
+    function updateUI() {
+        const t = UI[lang];
+        document.getElementById('pageBody').dir = lang === 'ar' ? 'rtl' : 'ltr';
+        document.getElementById('mainInput').placeholder = t.placeholder;
+        document.getElementById('txtFileLabel').innerText = t.fileLabel;
+        document.getElementById('pinInput').placeholder = t.pinPlace;
+        document.getElementById('btnEnc').innerText = t.enc;
+        document.getElementById('btnDec').innerText = t.dec;
+        document.getElementById('btnCopyResult').innerText = t.copy;
+        document.getElementById('txtResLabel').innerText = t.resLabel;
+        document.getElementById('saveBtn').innerText = t.save;
+        document.getElementById('langBtn').innerText = t.langBtn;
+        document.getElementById('txtGuideTitle').innerText = t.guideTitle;
+        document.getElementById('txtGuidePara').innerText = t.guidePara;
+        document.getElementById('txtGuideSteps').innerHTML = t.steps;
+    }
+
+    function toggleLanguage() {
+        lang = lang === 'ar' ? 'en' : 'ar';
+        updateUI();
+    }
+
+    function loadFile() {
+        const file = document.getElementById('fileInput').files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            fileBase64 = e.target.result;
+            document.getElementById('txtFileLabel').innerText = "✅ " + file.name;
+        };
+        reader.readAsDataURL(file);
+    }
+
+    function execute(mode) {
+        const input = document.getElementById('mainInput').value;
+        const pin = document.getElementById('pinInput').value;
+        const display = document.getElementById('displayText');
+        const save = document.getElementById('saveBtn');
+
+        if (!pin) return alert("الـ PIN مطلوب!");
+
+        try {
+            if (mode === 'encrypt') {
+                const data = fileBase64 || input;
+                if (!data) return alert("لا يوجد محتوى!");
+                const encrypted = CryptoJS.AES.encrypt(data, pin).toString();
+                display.innerText = encrypted;
+                save.style.display = "none";
+            } else {
+                const bytes = CryptoJS.AES.decrypt(input, pin);
+                const decrypted = bytes.toString(CryptoJS.enc.Utf8);
+                if (decrypted.startsWith("data:")) {
+                    save.href = decrypted;
+                    save.style.display = "block";
+                    display.innerText = "[بيانات ملف مشفرة]";
+                } else {
+                    display.innerText = decrypted;
+                    save.style.display = "none";
+                }
+            }
+            document.getElementById('resArea').style.display = "block";
+        } catch (e) { alert("خطأ في التشفير أو الرمز!"); }
+    }
+
+    function copyToClipboard() {
+        const content = document.getElementById('displayText').innerText;
+        navigator.clipboard.writeText(content).then(() => {
+            alert(UI[lang].alertCopy);
+        });
+    }
+
+    function shareTo(platform) {
+        copyToClipboard();
+        window.location.href = platform === 'wa' ? "whatsapp://send" : "tg://msg";
+    }
+
+    updateUI();
+</script>
+</body>
+</html>
